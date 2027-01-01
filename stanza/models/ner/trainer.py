@@ -7,6 +7,8 @@ import logging
 import torch
 from torch import nn
 
+from pickle import UnpicklingError
+
 from stanza.models.common.foundation_cache import NoTransformerFoundationCache, load_bert, load_bert_with_peft
 from stanza.models.common.peft_config import build_peft_wrapper, load_peft_wrapper
 from stanza.models.common.trainer import Trainer as BaseTrainer
@@ -200,6 +202,12 @@ class Trainer(BaseTrainer):
     def load(self, filename, pretrain=None, args=None, foundation_cache=None):
         try:
             checkpoint = torch.load(filename, lambda storage, loc: storage, weights_only=True)
+        except UnpicklingError as e:
+            # Handle older models saved before PyTorch 1.6 or with _use_new_zipfile_serialization=False
+            logger.warning("Unpickling %s failed with weights_only=True, falling back to weights_only=False. "
+                          "If this is because it is an older model that needs weights_only=False, "
+                          "please convert it by loading and then saving.", filename)
+            checkpoint = torch.load(filename, lambda storage, loc: storage, weights_only=False)
         except BaseException:
             logger.error("Cannot load model from {}".format(filename))
             raise

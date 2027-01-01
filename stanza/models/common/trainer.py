@@ -1,5 +1,7 @@
 import torch
 
+from pickle import UnpicklingError
+
 class Trainer:
     def change_lr(self, new_lr):
         for param_group in self.optimizer.param_groups:
@@ -13,7 +15,11 @@ class Trainer:
         torch.save(savedict, filename)
 
     def load(self, filename):
-        savedict = torch.load(filename, lambda storage, loc: storage, weights_only=True)
+        try:
+            savedict = torch.load(filename, lambda storage, loc: storage, weights_only=True)
+        except UnpicklingError as e:
+            # Handle older models saved before PyTorch 1.6 or with _use_new_zipfile_serialization=False
+            savedict = torch.load(filename, lambda storage, loc: storage, weights_only=False)
 
         self.model.load_state_dict(savedict['model'])
         if self.args['mode'] == 'train':
