@@ -11,6 +11,8 @@ from stanza.models.tokenization.utils import create_dictionary, compress_word_li
 from .model import Tokenizer
 from .vocab import Vocab
 
+from pickle import UnpicklingError
+
 logger = logging.getLogger('stanza')
 
 class Trainer(BaseTrainer):
@@ -106,7 +108,7 @@ class Trainer(BaseTrainer):
             'config': self.args
         }
         try:
-            torch.save(params, filename, _use_new_zipfile_serialization=False)
+            torch.save(params, filename)
             logger.info("Model saved to {}".format(filename))
         except BaseException:
             logger.warning("Saving failed... continuing anyway.")
@@ -114,6 +116,12 @@ class Trainer(BaseTrainer):
     def load(self, filename, args, foundation_cache):
         try:
             checkpoint = torch.load(filename, lambda storage, loc: storage, weights_only=True)
+        except UnpicklingError as e:
+            # Handle older models saved before PyTorch 1.6 or with _use_new_zipfile_serialization=False
+            logger.warning("Unpickling %s failed with weights_only=True, falling back to weights_only=False. "
+                          "If this is because it is an older model that needs weights_only=False, "
+                          "please convert it by loading and then saving.", filename)
+            checkpoint = torch.load(filename, lambda storage, loc: storage, weights_only=False)
         except BaseException:
             logger.error("Cannot load model from {}".format(filename))
             raise
